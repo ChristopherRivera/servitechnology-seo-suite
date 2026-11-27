@@ -1,6 +1,6 @@
 # Servitechnology SEO Suite 🚀
 
-**Servitechnology SEO Suite** is a lightweight, technical SEO plugin for WordPress that provides essential optimization tools without the bloat of traditional SEO mega-plugins.
+**Servitechnology SEO Suite** is a **100% ad-free**, lightweight technical SEO plugin for WordPress that provides essential optimization tools without the bloat or upsells of traditional SEO mega-plugins.
 
 ## ✨ Features
 

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Servitechnology SEO Suite
  * Description: Optimiza el SEO técnico de tu sitio WordPress: gestiona títulos y meta descripciones por página, genera de forma automática un Sitemap XML dinámico e inyecta metadatos Open Graph y Twitter Cards.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: Christopher Rivera
  * License: GPLv2 or later
  * Text Domain: servitechnology-seo-suite
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Definir constantes del plugin
 define( 'SERVITECH_SEO_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SERVITECH_SEO_URL', plugin_dir_url( __FILE__ ) );
-define( 'SERVITECH_SEO_VERSION', '1.0.0' );
+define( 'SERVITECH_SEO_VERSION', '1.1.0' );
 
 // 1. Cargar archivos requeridos
 require_once SERVITECH_SEO_PATH . 'seo-helper.php';
@@ -35,17 +35,18 @@ function servitech_seo_custom_translations( $translated_text, $text, $domain ) {
         return $translated_text;
     }
 
-    $lang = get_option( 'servitech_seo_language', 'auto' );
-    if ( $lang === 'auto' ) {
-        $locale = get_locale();
-        if ( strpos( $locale, 'es_' ) === 0 ) {
-            $lang = 'es';
+    static $resolved_lang = null;
+    if ( $resolved_lang === null ) {
+        $lang = get_option( 'servitech_seo_language', 'auto' );
+        if ( $lang === 'auto' ) {
+            $locale = get_locale();
+            $resolved_lang = ( strpos( $locale, 'es_' ) === 0 ) ? 'es' : 'en';
         } else {
-            $lang = 'en';
+            $resolved_lang = $lang;
         }
     }
 
-    if ( $lang === 'es' ) {
+    if ( $resolved_lang === 'es' ) {
         static $translations = null;
         if ( $translations === null ) {
             $dict_path = plugin_dir_path( __FILE__ ) . 'languages/translations.php';

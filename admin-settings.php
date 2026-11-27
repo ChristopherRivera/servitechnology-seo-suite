@@ -23,14 +23,22 @@ function servitech_seo_register_admin_menu() {
     );
 }
 
-// 2. Registrar ajustes globales
+// 2. Registrar ajustes globales con sanitizadores estrictos
 add_action( 'admin_init', 'servitech_seo_register_settings' );
 function servitech_seo_register_settings() {
-    register_setting( 'servitech_seo_options_group', 'servitech_seo_home_title' );
-    register_setting( 'servitech_seo_options_group', 'servitech_seo_home_desc' );
-    register_setting( 'servitech_seo_options_group', 'servitech_seo_og_fallback' );
-    register_setting( 'servitech_seo_options_group', 'servitech_seo_sitemap_enabled', 'sanitize_text_field' );
-    register_setting( 'servitech_seo_options_group', 'servitech_seo_language', 'sanitize_text_field' );
+    register_setting( 'servitech_seo_options_group', 'servitech_seo_home_title', 'sanitize_text_field' );
+    register_setting( 'servitech_seo_options_group', 'servitech_seo_home_desc', 'sanitize_textarea_field' );
+    register_setting( 'servitech_seo_options_group', 'servitech_seo_og_fallback', 'esc_url_raw' );
+    register_setting( 'servitech_seo_options_group', 'servitech_seo_sitemap_enabled', 'servitech_seo_sanitize_checkbox' );
+    register_setting( 'servitech_seo_options_group', 'servitech_seo_language', 'servitech_seo_sanitize_language' );
+}
+
+function servitech_seo_sanitize_checkbox( $value ) {
+    return ( 'yes' === $value ) ? 'yes' : 'no';
+}
+
+function servitech_seo_sanitize_language( $value ) {
+    return in_array( $value, array( 'auto', 'es', 'en' ), true ) ? $value : 'auto';
 }
 
 // 3. Renderizado de la página administrativa

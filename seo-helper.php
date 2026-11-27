@@ -171,12 +171,12 @@ function servitech_seo_render_metabox( $post ) {
 add_action( 'save_post', 'servitech_seo_save_metabox_data' );
 function servitech_seo_save_metabox_data( $post_id ) {
     // Verificar nonce
-    if ( ! isset( $_POST['servitech_seo_nonce'] ) || ! wp_verify_nonce( $_POST['servitech_seo_nonce'], 'servitech_seo_save_meta' ) ) {
+    if ( ! isset( $_POST['servitech_seo_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['servitech_seo_nonce'] ) ), 'servitech_seo_save_meta' ) ) {
         return;
     }
 
-    // Verificar autosave
-    if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+    // Verificar autosave o revisión
+    if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $post_id ) ) {
         return;
     }
 
@@ -191,15 +191,15 @@ function servitech_seo_save_metabox_data( $post_id ) {
         }
     }
 
-    // Guardar campos
+    // Guardar campos con wp_unslash() para evitar barras invertidas en comillas
     if ( isset( $_POST['servitech_seo_title'] ) ) {
-        update_post_meta( $post_id, '_servitech_seo_title', sanitize_text_field( $_POST['servitech_seo_title'] ) );
+        update_post_meta( $post_id, '_servitech_seo_title', sanitize_text_field( wp_unslash( $_POST['servitech_seo_title'] ) ) );
     }
     if ( isset( $_POST['servitech_seo_desc'] ) ) {
-        update_post_meta( $post_id, '_servitech_seo_desc', sanitize_textarea_field( $_POST['servitech_seo_desc'] ) );
+        update_post_meta( $post_id, '_servitech_seo_desc', sanitize_textarea_field( wp_unslash( $_POST['servitech_seo_desc'] ) ) );
     }
     if ( isset( $_POST['servitech_seo_og_image'] ) ) {
-        update_post_meta( $post_id, '_servitech_seo_og_image', esc_url_raw( $_POST['servitech_seo_og_image'] ) );
+        update_post_meta( $post_id, '_servitech_seo_og_image', esc_url_raw( wp_unslash( $_POST['servitech_seo_og_image'] ) ) );
     }
 }
 
@@ -262,11 +262,11 @@ function servitech_seo_inject_head_meta() {
         if ( ! empty( $custom_desc ) ) {
             $desc = $custom_desc;
         } else {
-            // Fallback al extracto o primer fragmento de contenido
+            // Fallback al extracto o primer fragmento de contenido limpio de shortcodes
             if ( ! empty( $post->post_excerpt ) ) {
-                $desc = wp_strip_all_tags( $post->post_excerpt );
+                $desc = wp_strip_all_tags( strip_shortcodes( $post->post_excerpt ) );
             } else {
-                $desc = wp_strip_all_tags( wp_trim_words( $post->post_content, 25 ) );
+                $desc = wp_strip_all_tags( wp_trim_words( strip_shortcodes( $post->post_content ), 25 ) );
             }
         }
 
@@ -281,6 +281,12 @@ function servitech_seo_inject_head_meta() {
 
         $url  = get_permalink( $post_id );
         $type = 'article';
+    } else {
+        // Fallback limpio para archivos, categorías o búsquedas
+        $title   = wp_get_document_title();
+        $desc    = wp_strip_all_tags( get_the_archive_description() );
+        $img_url = get_option( 'servitech_seo_og_fallback' );
+        $type    = 'website';
     }
 
     // Imprimir meta descripción si existe
@@ -289,10 +295,12 @@ function servitech_seo_inject_head_meta() {
     }
 
     // Imprimir Open Graph
-    echo '<!-- Servitech SEO Suite Open Graph -->';
+    echo "<!-- Servitech SEO Suite Open Graph -->\n";
     echo '<meta property="og:site_name" content="' . esc_attr( $site_name ) . '" />' . "\n";
     echo '<meta property="og:type" content="' . esc_attr( $type ) . '" />' . "\n";
-    echo '<meta property="og:title" content="' . esc_attr( $title ) . '" />' . "\n";
+    if ( ! empty( $title ) ) {
+        echo '<meta property="og:title" content="' . esc_attr( $title ) . '" />' . "\n";
+    }
     if ( ! empty( $desc ) ) {
         echo '<meta property="og:description" content="' . esc_attr( $desc ) . '" />' . "\n";
     }
@@ -304,9 +312,11 @@ function servitech_seo_inject_head_meta() {
     }
 
     // Imprimir Twitter Cards
-    echo '<!-- Servitech SEO Suite Twitter Cards -->';
+    echo "<!-- Servitech SEO Suite Twitter Cards -->\n";
     echo '<meta name="twitter:card" content="summary_large_image" />' . "\n";
-    echo '<meta name="twitter:title" content="' . esc_attr( $title ) . '" />' . "\n";
+    if ( ! empty( $title ) ) {
+        echo '<meta name="twitter:title" content="' . esc_attr( $title ) . '" />' . "\n";
+    }
     if ( ! empty( $desc ) ) {
         echo '<meta name="twitter:description" content="' . esc_attr( $desc ) . '" />' . "\n";
     }
@@ -322,9 +332,15 @@ function servitech_seo_inject_head_meta() {
 
 add_action( 'parse_request', 'servitech_seo_sitemap_parse_request' );
 function servitech_seo_sitemap_parse_request( $wp ) {
-    // Interceptar /sitemap.xml
-    if ( isset( $_SERVER['REQUEST_URI'] ) && preg_match( '/\/sitemap\.xml$/i', $_SERVER['REQUEST_URI'] ) ) {
-        // Comprobar si el sitemap está habilitado en los ajustes
+    if ( empty( $_SERVER['REQUEST_URI'] ) ) {
+        return;
+    }
+
+    $req_path  = trim( (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ), '/' );
+    $home_path = trim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
+    $expected  = ( '' === $home_path ) ? 'sitemap.xml' : $home_path . '/sitemap.xml';
+
+    if ( strtolower( $req_path ) === strtolower( $expected ) ) {
         $sitemap_enabled = get_option( 'servitech_seo_sitemap_enabled', 'yes' );
         if ( 'yes' === $sitemap_enabled ) {
             servitech_seo_generate_sitemap_xml();
@@ -334,8 +350,10 @@ function servitech_seo_sitemap_parse_request( $wp ) {
 }
 
 function servitech_seo_generate_sitemap_xml() {
-    // Configurar cabeceras XML
+    // Asegurar HTTP 200 OK para Google Search Console y cabeceras XML limpias
+    status_header( 200 );
     header( 'Content-Type: application/xml; charset=utf-8' );
+    header( 'X-Robots-Tag: noindex, follow', true );
     echo '<?xml version="1.0" encoding="UTF-8"?>';
     echo '<?xml-stylesheet type="text/xsl" href="' . esc_url( SERVITECH_SEO_URL . 'assets/sitemap.xsl' ) . '"?>';
     echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';

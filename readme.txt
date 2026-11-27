@@ -2,9 +2,9 @@
 Contributors: crisorwen66ad9bab08
 Tags: seo, sitemap, meta tags, opengraph, twitter cards
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,6 +42,12 @@ After enabling the XML Sitemap in the settings, copy the link provided (usually 
 2. Per-page SEO Metabox with character counters.
 
 == Changelog ==
+
+= 1.1.0 =
+* Fixed critical XML Sitemap HTTP status: now explicitly sends `status_header( 200 )` and exact path matching so Google Search Console never rejects `/sitemap.xml` as 404.
+* Security & sanitization: added strict sanitizers for all registered settings (`sanitize_text_field`, `sanitize_textarea_field`, `esc_url_raw`, checkbox `'yes'`/`'no'`, language whitelist), plus `wp_unslash()` and `wp_is_post_revision()` guard on `save_post`.
+* SEO quality: stripped shortcodes from auto-generated meta descriptions and added clean fallbacks for archive/category pages so empty Open Graph tags are never emitted.
+* Performance & cleanup: cached language option in `gettext` filter and removed development translation helper scripts.
 
 = 1.0.0 =
 * Initial release.
